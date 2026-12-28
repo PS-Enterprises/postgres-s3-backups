@@ -42,9 +42,9 @@ export const env = envsafe({
     default: false,
     allowEmpty: true,
   }),
-  // This is both time consuming and resource intensive so we leave it disabled by default
+  // Hashing costs extra CPU time so we leave it disabled by default
   SUPPORT_OBJECT_LOCK: bool({
-    desc: 'Enables support for buckets with object lock by providing an MD5 hash with the backup file',
+    desc: 'Enables support for buckets with object lock by sending an MD5 hash with each upload request',
     default: false
   }),
   BACKUP_OPTIONS: str({

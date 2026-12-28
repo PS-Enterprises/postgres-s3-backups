@@ -1,13 +1,7 @@
 import crypto from 'crypto';
-import fs from 'fs';
 
-export const createMD5 = (path: string) => new Promise<string>((resolve, reject) => {
-    const hash = crypto.createHash('md5')
-    const rs = fs.createReadStream(path)
-    rs.on('error', reject)
-    rs.on('data', chunk => hash.update(chunk))
-    rs.on('end', () => resolve(hash.digest('hex')))
-});
+/** Base64 encoded MD5 digest, as used by the Content-MD5 header. */
+export const createMD5 = (data: Uint8Array) => crypto.createHash('md5').update(data).digest('base64');
 
 /**
  * Splits a string into arguments using POSIX shell quoting rules (single quotes,

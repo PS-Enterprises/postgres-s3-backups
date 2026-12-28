@@ -12,6 +12,22 @@ import os from "os";
 import { env } from "./env.js";
 import { createMD5, splitArgs } from "./util.js";
 
+// Object lock requires an integrity header on every PutObject and UploadPart. Upload splits
+// large files into parts, so the MD5 has to be that of each request's body, not of the file.
+// The SDK's default CRC32 is enough for AWS, but not all S3-compatible providers accept it.
+const addContentMD5 = (client: S3Client) => {
+  client.middlewareStack.add((next) => async (args) => {
+    const { Body: body } = args.input as { Body?: unknown };
+
+    // Upload buffers each part, so only requests without a body are skipped here
+    if (!(body instanceof Uint8Array)) {
+      return next(args);
+    }
+
+    return next({ ...args, input: { ...args.input, ContentMD5: createMD5(body) } });
+  }, { step: "initialize", name: "addContentMD5" });
+}
+
 const uploadToS3 = async ({ name, path }: { name: string, path: string }) => {
   console.log("Uploading backup to S3...");
 
@@ -32,23 +48,17 @@ const uploadToS3 = async ({ name, path }: { name: string, path: string }) => {
     name = env.BUCKET_SUBFOLDER + "/" + name;
   }
 
-  let params: PutObjectCommandInput = {
+  const params: PutObjectCommandInput = {
     Bucket: bucket,
     Key: name,
     Body: createReadStream(path),
   }
 
-  if (env.SUPPORT_OBJECT_LOCK) {
-    console.log("MD5 hashing file...");
-
-    const md5Hash = await createMD5(path);
-
-    console.log("Done hashing file");
-
-    params.ContentMD5 = Buffer.from(md5Hash, 'hex').toString('base64');
-  }
-
   const client = new S3Client(clientOptions);
+
+  if (env.SUPPORT_OBJECT_LOCK) {
+    addContentMD5(client);
+  }
 
   await new Upload({
     client,
